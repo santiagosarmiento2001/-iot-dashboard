@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>IoT Dashboard - Control Activo</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <h1>Sensor en vivo</h1>
+    <p>Estado: <span id="st">conectando...</span></p>
+    <p>Temp: <b id="t">--</b> C</p>
+    
+    <canvas id="g" width="600" height="300"></canvas>
+
+    <p>
+        <button onclick="cmd('on')">Alarma ON</button>
+        <button onclick="cmd('off')">Alarma OFF</button>
+    </p>
+
+    <script>
+        const url = "wss://a2444fa51db3463abad6df5941e26462.s1.eu.hivemq.cloud:8884/mqtt";
+        const opts = {
+            username: "Santi01",
+            password: "43298762Sa*",
+            clientId: "web_" + Math.random().toString(16).slice(2, 8)
+        };
+
+        // Gráfico del ejercicio anterior
+        const ch = new Chart(g, {
+            type: "line",
+            data: {
+                labels: [],
+                datasets: [{
+                    label: "Temp (C)",
+                    data: [],
+                    borderColor: "#1C7293",
+                    tension: 0.3
+                }]
+            },
+            options: {
+                animation: false,
+                scales: { y: { beginAtZero: false } }
+            }
+        });
+
+        const c = mqtt.connect(url, opts);
+
+        c.on("connect", () => {
+            st.textContent = "Conectado";
+            c.subscribe("cinta/sensor/temp");
+        });
+
+        c.on("message", (topic, msg) => {
+            const v = parseFloat(msg.toString());
+            t.textContent = v + "C";
+            const hora = new Date().toLocaleTimeString();
+            ch.data.labels.push(hora);
+            ch.data.datasets[0].data.push(v);
+            if (ch.data.labels.length > 20) {
+                ch.data.labels.shift();
+                ch.data.datasets[0].data.shift();
+            }
+            ch.update();
+        });
+
+        c.on("error", (err) => {
+            st.textContent = "ERROR";
+            console.error(err);
+        });
+
+        // 2. NUEVA FUNCIÓN HANDLER PARA PUBLICAR COMANDOS
+        function cmd(estado) {
+            // Publicamos "on" u "off" en el topic de comandos
+            c.publish("cinta/sensor/cmd", estado);
+            console.log("Comando enviado a MQTT:", estado);
+        }
+    </script>
+</body>
+</html>
